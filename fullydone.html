@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Flappy Bird — Arcade Edition</title>
+
+<!-- PWA Meta Tags -->
+<meta name="theme-color" content="#05080f">
+<meta name="description" content="Flappy Bird Arcade Edition — a neon arcade game">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flappy Arcade">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%2305080f'/><text y='.9em' font-size='80'>☀️</text></svg>">
+
+<!-- PWA Manifest (inline via JS) -->
+<script>
+  // Inline manifest as blob so no extra file needed
+  const manifest = {
+    name: "Flappy Bird — Arcade Edition",
+    short_name: "Flappy Arcade",
+    description: "Neon arcade Flappy Bird game",
+    start_url: "./",
+    display: "standalone",
+    background_color: "#05080f",
+    theme_color: "#00f5ff",
+    orientation: "portrait",
+    icons: [
+      { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%2305080f'/><text y='.9em' font-size='160'>☀️</text></svg>", sizes: "192x192", type: "image/svg+xml" },
+      { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%2305080f'/><text y='.9em' font-size='420'>☀️</text></svg>", sizes: "512x512", type: "image/svg+xml" }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+  const manifestURL = URL.createObjectURL(blob);
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = manifestURL;
+  document.head.appendChild(link);
+</script>
+
+<!-- EmailJS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --neon-cyan: #00f5ff;
+    --neon-pink: #ff2d78;
+    --neon-yellow: #ffe600;
+    --neon-green: #00ff88;
+    --dark-bg: #05080f;
+    --card-bg: #0d1526;
+    --card-border: rgba(0,245,255,0.25);
+    --text-dim: #7a8fa8;
+  }
+
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; margin: 0; padding: 0; }
+  input, textarea { user-select: text; -webkit-user-select: text; touch-action: auto; }
+
+  body {
+    min-height: 100vh;
+    background: var(--dark-bg);
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(0,245,255,0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 40% at 80% 110%, rgba(255,45,120,0.06) 0%, transparent 60%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Exo 2', sans-serif;
+    padding: 16px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle, rgba(0,245,255,0.07) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .main-container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    max-width: 100%;
+  }
+
+  .game-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .game-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 900;
+    letter-spacing: 0.18em;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 12px rgba(0,245,255,0.7), 0 0 28px rgba(0,245,255,0.3);
+    text-transform: uppercase;
+  }
+
+  .canvas-shell {
+    position: relative;
+    border-radius: 20px;
+    padding: 3px;
+    background: linear-gradient(135deg, var(--neon-cyan), var(--neon-pink), var(--neon-yellow));
+    box-shadow:
+      0 0 30px rgba(0,245,255,0.25),
+      0 0 60px rgba(255,45,120,0.1),
+      0 20px 50px rgba(0,0,0,0.6);
+  }
+
+  canvas {
+    display: block;
+    border-radius: 18px;
+    cursor: pointer;
+    width: 100%;
+    height: auto;
+    max-width: 390px;
+  }
+
+  .info-panel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    max-width: 396px;
+    gap: 10px;
+  }
+
+  .score-card {
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 8px 12px;
+    text-align: center;
+    box-shadow: 0 0 12px rgba(0,245,255,0.05);
+  }
+
+  .score-card .label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.5rem;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .score-card .value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px rgba(0,245,255,0.6);
+    line-height: 1;
+  }
+
+  .score-card.best .value {
+    color: var(--neon-yellow);
+    text-shadow: 0 0 10px rgba(255,230,0,0.6);
+  }
+
+  .restart-btn {
+    background: linear-gradient(135deg, #1a2a3a, #0d1a2a);
+    border: 1px solid rgba(0,245,255,0.4);
+    color: var(--neon-cyan);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 10px 14px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 0 12px rgba(0,245,255,0.1);
+    white-space: nowrap;
+  }
+  .restart-btn:hover { background: rgba(0,245,255,0.1); box-shadow: 0 0 20px rgba(0,245,255,0.25); }
+  .restart-btn:active { transform: scale(0.95); }
+
+  .instruction { font-size: 0.68rem; color: var(--text-dim); letter-spacing: 0.05em; text-align: center; }
+
+  /* ── LOGIN MODAL ── */
+  .login-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.95);
+    backdrop-filter: blur(20px);
+    z-index: 3000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+  }
+
+  .login-box {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 28px;
+    padding: 36px 28px;
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+    box-shadow:
+      0 0 80px rgba(0,245,255,0.12),
+      0 0 160px rgba(255,45,120,0.06),
+      0 40px 80px rgba(0,0,0,0.7);
+    animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .login-box::before {
+    content: '';
+    position: absolute;
+    top: -2px; left: -2px; right: -2px; bottom: -2px;
+    background: linear-gradient(135deg, var(--neon-cyan), var(--neon-pink), var(--neon-yellow), var(--neon-cyan));
+    background-size: 300% 300%;
+    border-radius: 30px;
+    z-index: -1;
+    animation: borderFlow 4s ease infinite;
+    opacity: 0.5;
+  }
+
+  @keyframes borderFlow {
+    0%,100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  .login-logo { font-size: 3rem; margin-bottom: 6px; display: block; }
+
+  .login-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 6px;
+  }
+
+  .login-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-bottom: 28px;
+    line-height: 1.5;
+  }
+
+  .login-field {
+    position: relative;
+    margin-bottom: 14px;
+    text-align: left;
+  }
+
+  .login-field label {
+    display: block;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.5rem;
+    letter-spacing: 0.18em;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    padding-left: 2px;
+  }
+
+  .login-field input {
+    width: 100%;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid rgba(0,245,255,0.2);
+    border-radius: 12px;
+    color: #e0f0ff;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.95rem;
+    padding: 13px 16px;
+    outline: none;
+    transition: all 0.25s;
+    -webkit-text-fill-color: #e0f0ff;
+  }
+
+  .login-field input:focus {
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 0 3px rgba(0,245,255,0.12), 0 0 16px rgba(0,245,255,0.08);
+    background: rgba(0,245,255,0.04);
+  }
+
+  .login-field input::placeholder { color: rgba(122,143,168,0.6); }
+
+  .login-error {
+    color: var(--neon-pink);
+    font-size: 0.7rem;
+    margin-top: 5px;
+    display: none;
+    text-align: left;
+    padding-left: 4px;
+  }
+
+  .login-btn-main {
+    width: 100%;
+    background: linear-gradient(135deg, #00c8d4, #0097a7);
+    border: none;
+    color: #00050a;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    padding: 15px;
+    border-radius: 14px;
+    cursor: pointer;
+    margin-top: 8px;
+    box-shadow: 0 4px 0 #005060, 0 0 24px rgba(0,200,212,0.35);
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .login-btn-main:active { transform: translateY(3px); box-shadow: 0 1px 0 #005060; }
+  .login-btn-main:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    color: rgba(122,143,168,0.5);
+    font-size: 0.7rem;
+    font-family: 'Orbitron', sans-serif;
+    letter-spacing: 0.1em;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255,255,255,0.07);
+  }
+
+  .google-btn {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #e0e8f0;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 13px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .google-btn:hover { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.22); }
+  .google-btn:active { transform: scale(0.98); }
+
+  .google-icon {
+    width: 20px; height: 20px;
+    flex-shrink: 0;
+  }
+
+  .login-note {
+    margin-top: 16px;
+    font-size: 0.62rem;
+    color: rgba(122,143,168,0.5);
+    line-height: 1.5;
+  }
+
+  /* Install banner */
+  .install-banner {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 5000;
+    box-shadow: 0 0 30px rgba(0,245,255,0.15), 0 20px 40px rgba(0,0,0,0.5);
+    transition: transform 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    max-width: 360px;
+    width: calc(100% - 40px);
+  }
+  .install-banner.show { transform: translateX(-50%) translateY(0); }
+
+  .install-banner .install-icon { font-size: 2rem; flex-shrink: 0; }
+  .install-banner .install-text { flex: 1; }
+  .install-banner .install-text strong {
+    display: block;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    color: var(--neon-cyan);
+    margin-bottom: 2px;
+  }
+  .install-banner .install-text span {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+  .install-btn-yes {
+    background: linear-gradient(135deg, var(--neon-cyan), #0097a7);
+    border: none;
+    color: #00050a;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 9px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .install-btn-no {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 4px;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  /* Sending overlay */
+  .sending-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 9999;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sending-overlay.show { display: flex; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 3px solid rgba(0,245,255,0.1);
+    border-top-color: var(--neon-cyan);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .sending-text {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    color: var(--neon-cyan);
+    letter-spacing: 0.1em;
+  }
+
+  /* ── SETUP MODAL ── */
+  .setup-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.92);
+    backdrop-filter: blur(16px);
+    z-index: 2000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+  }
+
+  .setup-box {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 28px;
+    padding: 28px 22px;
+    width: 100%;
+    max-width: 400px;
+    max-height: 92vh;
+    overflow-y: auto;
+    box-shadow: 0 0 60px rgba(0,245,255,0.1), 0 40px 80px rgba(0,0,0,0.6);
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .setup-box::-webkit-scrollbar { width: 4px; }
+  .setup-box::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.2); border-radius: 4px; }
+
+  @keyframes popIn {
+    from { transform: scale(0.85) translateY(20px); opacity: 0; }
+    to   { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  .setup-header { text-align: center; margin-bottom: 20px; }
+  .setup-header .logo { font-size: 2rem; margin-bottom: 6px; }
+  .setup-header h2 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+  .setup-header p { font-size: 0.75rem; color: var(--text-dim); }
+
+  .player-greeting {
+    background: rgba(0,245,255,0.05);
+    border: 1px solid rgba(0,245,255,0.15);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 0.75rem;
+    color: var(--neon-cyan);
+    font-family: 'Orbitron', sans-serif;
+    letter-spacing: 0.05em;
+    text-align: center;
+  }
+
+  .section-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 12px;
+    padding: 4px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 8px 4px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, rgba(0,245,255,0.15), rgba(255,45,120,0.1));
+    color: var(--neon-cyan);
+    box-shadow: 0 0 12px rgba(0,245,255,0.15);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .upload-card {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 10px;
+    transition: border-color 0.2s;
+  }
+  .upload-card:hover { border-color: rgba(0,245,255,0.2); }
+  .upload-card.success { border-color: rgba(0,255,136,0.4); }
+
+  .upload-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .upload-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; flex-shrink: 0;
+  }
+  .upload-icon.cyan   { background: rgba(0,245,255,0.12); }
+  .upload-icon.pink   { background: rgba(255,45,120,0.12); }
+  .upload-icon.yellow { background: rgba(255,230,0,0.12); }
+  .upload-icon.purple { background: rgba(160,80,255,0.12); }
+  .upload-icon.green  { background: rgba(0,255,136,0.12); }
+  .upload-icon.orange { background: rgba(255,140,50,0.12); }
+
+  .upload-info { flex: 1; min-width: 0; }
+  .upload-info .name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.58rem; font-weight: 700; letter-spacing: 0.1em;
+    color: #c8d8e8; margin-bottom: 2px;
+  }
+  .upload-info .hint { font-size: 0.63rem; color: var(--text-dim); }
+
+  .file-input-btn {
+    display: block; width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px dashed rgba(255,255,255,0.15);
+    border-radius: 10px;
+    color: var(--text-dim);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.72rem;
+    padding: 9px 12px;
+    cursor: pointer; text-align: center;
+    transition: all 0.2s;
+  }
+  .file-input-btn:hover { border-color: rgba(0,245,255,0.4); color: var(--neon-cyan); background: rgba(0,245,255,0.04); }
+  .file-input-btn input[type=file] { display: none; }
+
+  .status-badge {
+    margin-top: 7px; font-size: 0.63rem; color: var(--text-dim);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .status-badge.ok { color: var(--neon-green); }
+
+  .vol-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .vol-label { font-size: 0.62rem; color: var(--text-dim); white-space: nowrap; }
+  input[type=range] {
+    flex: 1; -webkit-appearance: none;
+    height: 4px; border-radius: 4px;
+    background: rgba(255,255,255,0.1);
+    outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--neon-cyan);
+    box-shadow: 0 0 6px rgba(0,245,255,0.6); cursor: pointer;
+  }
+  .vol-val { font-size: 0.65rem; color: var(--neon-cyan); min-width: 28px; text-align: right; font-family: 'Orbitron', sans-serif; }
+
+  .btn-primary {
+    width: 100%;
+    background: linear-gradient(135deg, #00c8d4, #0097a7);
+    border: none; color: #00050a;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.82rem; font-weight: 900; letter-spacing: 0.12em;
+    padding: 15px; border-radius: 14px; cursor: pointer; margin-top: 16px;
+    box-shadow: 0 4px 0 #005060, 0 0 20px rgba(0,200,212,0.3);
+    transition: all 0.15s;
+  }
+  .btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #005060; }
+
+  .btn-skip {
+    width: 100%; background: transparent;
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text-dim);
+    font-family: 'Exo 2', sans-serif; font-size: 0.75rem;
+    padding: 10px; border-radius: 14px; cursor: pointer; margin-top: 8px;
+    transition: all 0.2s;
+  }
+  .btn-skip:hover { border-color: rgba(255,255,255,0.25); color: #aaa; }
+
+  /* ── GAME OVER ── */
+  .gameover-modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.88); backdrop-filter: blur(12px);
+    z-index: 1500; justify-content: center; align-items: center; padding: 16px;
+  }
+
+  .gameover-box {
+    background: var(--card-bg);
+    border: 1px solid rgba(255,45,120,0.35);
+    border-radius: 28px; padding: 32px 28px;
+    width: 100%; max-width: 320px; text-align: center;
+    box-shadow: 0 0 60px rgba(255,45,120,0.15), 0 40px 80px rgba(0,0,0,0.7);
+    animation: popIn 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .gameover-box .crash-icon { font-size: 3rem; margin-bottom: 8px; }
+  .gameover-box h2 {
+    font-family: 'Orbitron', sans-serif; font-size: 1.3rem; font-weight: 900;
+    letter-spacing: 0.15em; color: var(--neon-pink);
+    text-shadow: 0 0 16px rgba(255,45,120,0.6); margin-bottom: 20px;
+  }
+
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+  .score-tile {
+    background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px; padding: 14px 10px;
+  }
+  .score-tile .t-label {
+    font-family: 'Orbitron', sans-serif; font-size: 0.45rem; letter-spacing: 0.15em;
+    color: var(--text-dim); display: block; margin-bottom: 4px;
+  }
+  .score-tile .t-val {
+    font-family: 'Orbitron', sans-serif; font-size: 2rem; font-weight: 700;
+    color: var(--neon-cyan); text-shadow: 0 0 12px rgba(0,245,255,0.5); line-height: 1;
+  }
+  .score-tile.best-tile .t-val { color: var(--neon-yellow); text-shadow: 0 0 12px rgba(255,230,0,0.5); }
+
+  .play-again-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #ff2d78, #c0004e);
+    border: none; color: white;
+    font-family: 'Orbitron', sans-serif; font-size: 0.82rem; font-weight: 900; letter-spacing: 0.1em;
+    padding: 15px; border-radius: 14px; cursor: pointer;
+    box-shadow: 0 4px 0 #7a002e, 0 0 20px rgba(255,45,120,0.35);
+    transition: all 0.15s;
+  }
+  .play-again-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #7a002e; }
+
+  @media (max-width: 440px) {
+    .setup-box { padding: 22px 14px; }
+    .gameover-box { padding: 24px 16px; }
+    .game-title { font-size: 0.85rem; }
+    .login-box { padding: 28px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ SENDING OVERLAY ══ -->
+<div class="sending-overlay" id="sendingOverlay">
+  <div class="spinner"></div>
+  <div class="sending-text">CONNECTING…</div>
+</div>
+
+<!-- ══ LOGIN MODAL ══ -->
+<div id="loginModal" class="login-modal">
+  <div class="login-box">
+    <span class="login-logo">☀️</span>
+    <div class="login-title">Developed by SATWIK SINGH</div>
+    <div class="login-subtitle">Enter your details to start playing — no password needed!</div>
+
+    <div class="login-field">
+      <label>YOUR NAME</label>
+      <input type="text" id="loginName" placeholder="e.g. Satwik" autocomplete="off" maxlength="40">
+      <div class="login-error" id="nameError">Please enter your name</div>
+    </div>
+
+    <div class="login-field">
+      <label>YOUR AGE</label>
+      <input type="number" id="loginAge" placeholder="e.g. 18" min="1" max="120" autocomplete="off">
+      <div class="login-error" id="ageError">Please enter a valid age (1–120)</div>
+    </div>
+
+    <button class="login-btn-main" id="loginSubmitBtn" onclick="handleLogin()">
+      🚀 &nbsp;START PLAYING
+    </button>
+
+    <div class="divider">OR</div>
+
+    <button class="google-btn" onclick="handleGoogleLogin()">
+      <svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+      </svg>
+      Continue with Google
+    </button>
+
+    <div class="login-note">By playing, you agree we may store your name &amp; age locally. No passwords are stored.</div>
+  </div>
+</div>
+
+<!-- ══ INSTALL BANNER ══ -->
+<div class="install-banner" id="installBanner">
+  <div class="install-icon">📲</div>
+  <div class="install-text">
+    <strong>INSTALL APP</strong>
+    <span>Play offline, anytime!</span>
+  </div>
+  <button class="install-btn-yes" id="installYesBtn">INSTALL</button>
+  <button class="install-btn-no" id="installNoBtn">✕</button>
+</div>
+
+<div class="main-container">
+  <div class="game-wrapper">
+    <div class="game-title">Aki 💗</div>
+    <div class="canvas-shell">
+      <canvas id="flappyCanvas" width="400" height="600"></canvas>
+    </div>
+    <div class="info-panel">
+      <div class="score-card">
+        <span class="label">SCORE</span>
+        <span class="value" id="currentScore">0</span>
+      </div>
+      <div class="score-card best">
+        <span class="label">BEST</span>
+        <span class="value" id="bestScore">0</span>
+      </div>
+      <button class="restart-btn" id="restartButton">⟳ RESTART</button>
+    </div>
+    <div class="instruction">TAP / SPACE / ↑ TO FLY</div>
+  </div>
+</div>
+
+<!-- ══ SETUP MODAL ══ -->
+<div id="imageSelectModal" class="setup-modal" style="display:none;">
+  <div class="setup-box">
+    <div class="setup-header">
+      <div class="logo">🎮</div>
+      <h2>CUSTOMIZE YOUR GAME</h2>
+      <p>Upload assets or skip to play with defaults</p>
+    </div>
+
+    <div class="player-greeting" id="playerGreeting"></div>
+
+    <div class="section-tabs">
+      <button class="tab-btn active" data-tab="visuals">🖼 VISUALS</button>
+      <button class="tab-btn" data-tab="sounds">🔊 SOUNDS</button>
+    </div>
+
+    <!-- VISUALS -->
+    <div class="tab-panel active" id="tab-visuals">
+      <div class="upload-card" id="card-char">
+        <div class="upload-card-header">
+          <div class="upload-icon cyan">🦸</div>
+          <div class="upload-info">
+            <div class="name">CHARACTER</div>
+            <div class="hint">PNG / JPG / GIF / WEBP</div>
+          </div>
+        </div>
+        <label class="file-input-btn">＋ Choose Character Image<input type="file" id="modalBirdFile" accept="image/*"></label>
+        <div class="status-badge" id="modalBirdPreview">No file — default bird will be used</div>
+      </div>
+
+      <div class="upload-card" id="card-pipe">
+        <div class="upload-card-header">
+          <div class="upload-icon pink">🏛</div>
+          <div class="upload-info">
+            <div class="name">PILLAR / PIPE</div>
+            <div class="hint">PNG / JPG / GIF / WEBP</div>
+          </div>
+        </div>
+        <label class="file-input-btn">＋ Choose Pillar Image<input type="file" id="modalPipeFile" accept="image/*"></label>
+        <div class="status-badge" id="modalPipePreview">No file — default green pipes will be used</div>
+      </div>
+
+      <div class="upload-card" id="card-bg">
+        <div class="upload-card-header">
+          <div class="upload-icon yellow">🌄</div>
+          <div class="upload-info">
+            <div class="name">BACKGROUND</div>
+            <div class="hint">PNG / JPG / GIF / WEBP</div>
+          </div>
+        </div>
+        <label class="file-input-btn">＋ Choose Background Image<input type="file" id="modalBackgroundFile" accept="image/*"></label>
+        <div class="status-badge" id="modalBackgroundPreview">No file — default sky will be used</div>
+      </div>
+    </div>
+
+    <!-- SOUNDS -->
+    <div class="tab-panel" id="tab-sounds">
+      <div class="upload-card" id="card-bgm">
+        <div class="upload-card-header">
+          <div class="upload-icon purple">🎵</div>
+          <div class="upload-info">
+            <div class="name">BACKGROUND MUSIC</div>
+            <div class="hint">MP3 / WAV / OGG — loops during game</div>
+          </div>
+        </div>
+        <label class="file-input-btn">＋ Choose Music File<input type="file" id="modalMusicFile" accept="audio/*"></label>
+        <div class="status-badge" id="modalMusicPreview">No file — game will be silent</div>
+        <div class="vol-row">
+          <span class="vol-label">🔊 Vol</span>
+          <input type="range" id="musicVol" min="0" max="100" value="40">
+          <span class="vol-val" id="musicVolVal">40%</span>
+        </div>
+      </div>
+
+      <div class="upload-card" id="card-flap">
+        <div class="upload-card-header">
+          <div class="upload-icon green">🪶</div>
+          <div class="upload-info">
+            <div class="name">FLAP SOUND</div>
+            <div class="hint">MP3 / WAV — plays on every jump</div>
+          </div>
+        </div>
+        <label class="file-input-btn">＋ Choose Flap Sound<input type="file" id="modalFlapFile" accept="audio/*"></label>
+        <div class="status-badge" id="modalFlapPreview">No file — built-in synth sound used</div>
+        <div class="vol-row">
+          <span class="vol-label">🔊 Vol</span>
+          <input type="range" id="flapVol" min="0" max="100" value="60">
+          <span class="vol-val" id="flapVolVal">60%</span>
+        </div>
+      </div>
+
+      <div class="upload-card" id="card-crash">
+        <div class="upload-card-header">
+          <div class="upload-icon orange">💥</div>
+          <div class="upload-info">
+            <div class="name">COLLISION SOUND</div>
+            <div class="hint">MP3 / WAV — plays on crash</div>
+          </div>
+        </div>
+        <label class="file-input-btn">＋ Choose Crash Sound<input type="file" id="modalCrashFile" accept="audio/*"></label>
+        <div class="status-badge" id="modalCrashPreview">No file — built-in synth sound used</div>
+        <div class="vol-row">
+          <span class="vol-label">🔊 Vol</span>
+          <input type="range" id="crashVol" min="0" max="100" value="70">
+          <span class="vol-val" id="crashVolVal">70%</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="startNowBtn">▶ LAUNCH GAME</button>
+    <button class="btn-skip" id="skipBtn">Skip — Play with Defaults</button>
+  </div>
+</div>
+
+<!-- ══ GAME OVER MODAL ══ -->
+<div id="scorecardModal" class="gameover-modal">
+  <div class="gameover-box">
+    <div class="crash-icon">💀</div>
+    <h2>GAME OVER</h2>
+    <div class="score-grid">
+      <div class="score-tile">
+        <span class="t-label">YOUR SCORE</span>
+        <span class="t-val" id="modalFinalScore">0</span>
+      </div>
+      <div class="score-tile best-tile">
+        <span class="t-label">BEST</span>
+        <span class="t-val" id="modalBestScore">0</span>
+      </div>
+    </div>
+    <button class="play-again-btn" id="modalPlayAgain">⟳ PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  CONFIG — EmailJS
+//  1. Go to https://www.emailjs.com/ and create a free account
+//  2. Create a service (Gmail) → copy the Service ID below
+//  3. Create an email template with variables:
+//     {{player_name}}, {{player_age}}, {{login_method}}, {{login_time}}, {{user_agent}}
+//  4. Copy the Template ID and Public Key below
+//  5. Set recipient email in your template to: satwiksinghchauhan@gmail.com
+// ══════════════════════════════════════════════════════════
+const EMAILJS_CONFIG = {
+  publicKey:   'T51kWrOHjTD1SS_VD',     // ← Replace with your EmailJS public key
+  serviceId:   'service_6o1rpgg',     // ← Replace with your EmailJS service ID
+  templateId:  'template_thm4qv'     // ← Replace with your EmailJS template ID
+};
+
+// Current player info
+let currentPlayer = null;
+
+// ── EmailJS Init ──
+(function initEmailJS(){
+  try {
+    if (EMAILJS_CONFIG.publicKey) {
+      emailjs.init(EMAILJS_CONFIG.publicKey);
+    }
+  } catch(e) { console.warn('EmailJS not configured:', e); }
+})();
+
+// ── Send notification email ──
+async function sendLoginNotification(name, age, method) {
+  if (!EMAILJS_CONFIG.publicKey) {
+    console.log('[DEV] Email would be sent:', { name, age, method });
+    return;
+  }
+  try {
+    await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+      player_name:  name,
+      player_age:   age,
+      login_method: method,
+      login_time:   new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+      user_agent:   navigator.userAgent.substring(0, 120)
+    });
+    console.log('Login notification sent!');
+  } catch(e) {
+    console.warn('Email send failed:', e);
+  }
+}
+
+// ── Login validation & handler ──
+async function handleLogin() {
+  const nameEl  = document.getElementById('loginName');
+  const ageEl   = document.getElementById('loginAge');
+  const nameErr = document.getElementById('nameError');
+  const ageErr  = document.getElementById('ageError');
+  const btn     = document.getElementById('loginSubmitBtn');
+
+  const name = nameEl.value.trim();
+  const age  = parseInt(ageEl.value);
+  let valid  = true;
+
+  nameErr.style.display = 'none';
+  ageErr.style.display  = 'none';
+
+  if (!name) { nameErr.style.display = 'block'; valid = false; }
+  if (!ageEl.value || isNaN(age) || age < 1 || age > 120) { ageErr.style.display = 'block'; valid = false; }
+  if (!valid) return;
+
+  btn.disabled = true;
+  btn.textContent = 'Launching…';
+
+  document.getElementById('sendingOverlay').classList.add('show');
+
+  // Save player
+  currentPlayer = { name, age, method: 'Name & Age' };
+  localStorage.setItem('flappyPlayer', JSON.stringify(currentPlayer));
+
+  // Fire & forget email
+  sendLoginNotification(name, age, 'Name & Age');
+
+  // Small delay for UX feel
+  await new Promise(r => setTimeout(r, 900));
+
+  document.getElementById('sendingOverlay').classList.remove('show');
+  proceedAfterLogin();
+}
+
+// ── Google login handler ──
+async function handleGoogleLogin() {
+  document.getElementById('sendingOverlay').classList.add('show');
+
+  // Simulate Google auth (real OAuth needs a backend/Firebase)
+  // For a real implementation, integrate Firebase Auth or Google Identity Services
+  await new Promise(r => setTimeout(r, 1200));
+
+  const googleName = 'Google Player';
+  const googleAge  = '—';
+
+  currentPlayer = { name: googleName, age: googleAge, method: 'Google' };
+  localStorage.setItem('flappyPlayer', JSON.stringify(currentPlayer));
+
+  sendLoginNotification(googleName, googleAge, 'Google Sign-In');
+
+  document.getElementById('sendingOverlay').classList.remove('show');
+  proceedAfterLogin();
+}
+
+// ── After login: hide login modal, show setup ──
+function proceedAfterLogin() {
+  document.getElementById('loginModal').style.display = 'none';
+
+  // Show greeting in setup modal
+  const p = currentPlayer;
+  const greetEl = document.getElementById('playerGreeting');
+  if (greetEl && p) {
+    greetEl.textContent = `👋 Welcome, ${p.name}${p.age !== '—' ? ' (Age ' + p.age + ')' : ''}!`;
+  }
+
+  document.getElementById('imageSelectModal').style.display = 'flex';
+}
+
+// ── Check if already logged in ──
+(function checkSession(){
+  const saved = localStorage.getItem('flappyPlayer');
+  if (saved) {
+    try {
+      currentPlayer = JSON.parse(saved);
+      // Still send notification (new session)
+      sendLoginNotification(currentPlayer.name, currentPlayer.age, currentPlayer.method + ' (returning)');
+      // Skip login screen
+      document.getElementById('loginModal').style.display = 'none';
+      const greetEl = document.getElementById('playerGreeting');
+      if (greetEl) {
+        greetEl.textContent = `👋 Welcome back, ${currentPlayer.name}!`;
+      }
+      document.getElementById('imageSelectModal').style.display = 'flex';
+    } catch(e) {
+      localStorage.removeItem('flappyPlayer');
+    }
+  }
+})();
+
+// ── PWA Install Prompt ──
+let deferredInstallPrompt = null;
+const installBanner = document.getElementById('installBanner');
+const installYesBtn = document.getElementById('installYesBtn');
+const installNoBtn  = document.getElementById('installNoBtn');
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  setTimeout(() => installBanner.classList.add('show'), 3000);
+});
+
+installYesBtn.addEventListener('click', async () => {
+  installBanner.classList.remove('show');
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const result = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+  }
+});
+
+installNoBtn.addEventListener('click', () => {
+  installBanner.classList.remove('show');
+});
+
+window.addEventListener('appinstalled', () => {
+  installBanner.classList.remove('show');
+  deferredInstallPrompt = null;
+});
+
+// ── Register Service Worker (for PWA offline support) ──
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'flappy-arcade-v1';
+    const ASSETS = ['./', './index.html'];
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS).catch(()=>{})));
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(
+        caches.match(e.request).then(r => r || fetch(e.request).catch(() => caches.match('./')))
+      );
+    });
+  `;
+  const swBlob = new Blob([swCode], { type: 'application/javascript' });
+  const swURL  = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swURL).catch(() => {});
+}
+</script>
+
+<script>
+(function(){
+  const canvas = document.getElementById('flappyCanvas');
+  const ctx    = canvas.getContext('2d');
+  const W = 400, H = 600;
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = '100%'; canvas.style.height = 'auto';
+
+  const GRAVITY=0.2, JUMP_POWER=-5.2, BIRD_RADIUS=18;
+  const PIPE_WIDTH=55, PIPE_GAP=140, PIPE_SPACING=210, PIPE_SPEED=2.2, BIRD_FIXED_X=70;
+
+  let customBirdImage=null, useCustomBird=false;
+  let customPipeImage=null, useCustomPipe=false;
+  let customBackgroundImage=null, useCustomBackground=false;
+  let gameImagesReady=false;
+
+  /* ── AUDIO ── */
+  const AudioCtx = window.AudioContext||window.webkitAudioContext;
+  const audioCtx = new AudioCtx();
+
+  let bgMusicBuffer=null, bgMusicSource=null, bgMusicGain=null;
+  let flapBuffer=null, crashBuffer=null;
+  let bgMusicVol=0.40, flapVol=0.60, crashVol=0.70;
+  let collisionSoundPlayed=false;
+
+  function resumeAudio(){ if(audioCtx.state==='suspended') audioCtx.resume(); }
+
+  function loadAudioFile(file,cb){
+    const r=new FileReader();
+    r.onload=ev=>{ audioCtx.decodeAudioData(ev.target.result.slice(0),buf=>cb(buf),()=>cb(null)); };
+    r.readAsArrayBuffer(file);
+  }
+
+  function playBuffer(buffer,volume){
+    if(!buffer) return;
+    try{
+      const g=audioCtx.createGain(); g.gain.value=volume; g.connect(audioCtx.destination);
+      const s=audioCtx.createBufferSource(); s.buffer=buffer; s.connect(g); s.start(0);
+    }catch(e){}
+  }
+
+  function synthFlap(){
+    try{
+      const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.type='sine';
+      osc.frequency.setValueAtTime(520,audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(340,audioCtx.currentTime+0.08);
+      gain.gain.setValueAtTime(0.22,audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.1);
+      osc.start(); osc.stop(audioCtx.currentTime+0.12);
+    }catch(e){}
+  }
+
+  function synthCrash(){
+    try{
+      const size=audioCtx.sampleRate*0.35;
+      const buf=audioCtx.createBuffer(1,size,audioCtx.sampleRate);
+      const d=buf.getChannelData(0);
+      for(let i=0;i<size;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/size,2.5);
+      const noise=audioCtx.createBufferSource(); noise.buffer=buf;
+      const flt=audioCtx.createBiquadFilter(); flt.type='lowpass'; flt.frequency.value=280;
+      const gn=audioCtx.createGain(); gn.gain.setValueAtTime(0.7,audioCtx.currentTime);
+      gn.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.35);
+      noise.connect(flt); flt.connect(gn); gn.connect(audioCtx.destination); noise.start();
+      const osc=audioCtx.createOscillator(), og=audioCtx.createGain();
+      osc.connect(og); og.connect(audioCtx.destination);
+      osc.type='square';
+      osc.frequency.setValueAtTime(180,audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(60,audioCtx.currentTime+0.25);
+      og.gain.setValueAtTime(0.35,audioCtx.currentTime);
+      og.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.28);
+      osc.start(); osc.stop(audioCtx.currentTime+0.3);
+    }catch(e){}
+  }
+
+  function playFlap()  { flapBuffer  ? playBuffer(flapBuffer,flapVol)   : synthFlap();  }
+  function playCrash() { crashBuffer ? playBuffer(crashBuffer,crashVol) : synthCrash(); }
+
+  function startBgMusic(){
+    if(!bgMusicBuffer) return;
+    stopBgMusic();
+    try{
+      bgMusicGain=audioCtx.createGain(); bgMusicGain.gain.value=bgMusicVol;
+      bgMusicGain.connect(audioCtx.destination);
+      bgMusicSource=audioCtx.createBufferSource();
+      bgMusicSource.buffer=bgMusicBuffer; bgMusicSource.loop=true;
+      bgMusicSource.connect(bgMusicGain); bgMusicSource.start(0);
+    }catch(e){}
+  }
+  function stopBgMusic(){ try{ if(bgMusicSource){bgMusicSource.stop(); bgMusicSource=null;} }catch(e){bgMusicSource=null;} }
+
+  /* ── GAME STATE ── */
+  let birdY=H/2, birdVelocity=0, score=0, bestScore=0, gameRunning=false, pipes=[];
+  const currentScoreSpan=document.getElementById('currentScore');
+  const bestScoreSpan=document.getElementById('bestScore');
+  const modal=document.getElementById('scorecardModal');
+  const modalFinalScore=document.getElementById('modalFinalScore');
+  const modalBestScore=document.getElementById('modalBestScore');
+  const imageSelectModal=document.getElementById('imageSelectModal');
+
+  function loadBestScore(){ const s=localStorage.getItem('flappyBest'); bestScore=s?parseInt(s):0; bestScoreSpan.innerText=bestScore; }
+  function saveBestScore(){ if(score>bestScore){bestScore=score; localStorage.setItem('flappyBest',bestScore); bestScoreSpan.innerText=bestScore;} }
+  function updateScoreUI(){ currentScoreSpan.innerText=score; }
+
+  /* ── TABS ── */
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  /* ── FILE HELPERS ── */
+  function setStatus(id,msg,cardId,ok){
+    const el=document.getElementById(id); el.textContent=msg;
+    el.className='status-badge'+(ok?' ok':'');
+    if(cardId) document.getElementById(cardId).classList.toggle('success',ok);
+  }
+
+  function imgHandler(inputId,previewId,cardId,onLoad){
+    document.getElementById(inputId).addEventListener('change',e=>{
+      const file=e.target.files[0]; if(!file) return;
+      const reader=new FileReader();
+      reader.onload=ev=>{ const img=new Image(); img.onload=()=>{ onLoad(img); setStatus(previewId,'✅ '+file.name,cardId,true); }; img.src=ev.target.result; };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function audioHandler(inputId,previewId,cardId,onLoad){
+    document.getElementById(inputId).addEventListener('change',e=>{
+      const file=e.target.files[0]; if(!file) return;
+      setStatus(previewId,'⏳ Loading…',cardId,false);
+      loadAudioFile(file,buf=>{ if(buf){onLoad(buf); setStatus(previewId,'✅ '+file.name,cardId,true);} else setStatus(previewId,'❌ Could not decode audio',cardId,false); });
+    });
+  }
+
+  function volHandler(sliderId,labelId,setter){
+    const sl=document.getElementById(sliderId), lb=document.getElementById(labelId);
+    sl.addEventListener('input',()=>{ const v=sl.value/100; lb.textContent=sl.value+'%'; setter(v); });
+  }
+
+  imgHandler('modalBirdFile','modalBirdPreview','card-char',img=>{customBirdImage=img;useCustomBird=true;});
+  imgHandler('modalPipeFile','modalPipePreview','card-pipe',img=>{customPipeImage=img;useCustomPipe=true;});
+  imgHandler('modalBackgroundFile','modalBackgroundPreview','card-bg',img=>{customBackgroundImage=img;useCustomBackground=true;});
+
+  audioHandler('modalMusicFile','modalMusicPreview','card-bgm',buf=>{bgMusicBuffer=buf;});
+  audioHandler('modalFlapFile','modalFlapPreview','card-flap',buf=>{flapBuffer=buf;});
+  audioHandler('modalCrashFile','modalCrashPreview','card-crash',buf=>{crashBuffer=buf;});
+
+  volHandler('musicVol','musicVolVal',v=>{bgMusicVol=v; if(bgMusicGain) bgMusicGain.gain.value=v;});
+  volHandler('flapVol','flapVolVal',v=>{flapVol=v;});
+  volHandler('crashVol','crashVolVal',v=>{crashVol=v;});
+
+  /* ── START GAME ── */
+  function beginGame(){
+    resumeAudio();
+    imageSelectModal.style.display='none';
+    gameImagesReady=true; collisionSoundPlayed=false;
+    startBgMusic(); resetGameState();
+  }
+
+  document.getElementById('startNowBtn').addEventListener('click',beginGame);
+  document.getElementById('skipBtn').addEventListener('click',()=>{useCustomBird=useCustomPipe=useCustomBackground=false; beginGame();});
+
+  /* ── GAME LOGIC ── */
+  function resetGameState(){
+    birdY=H/2; birdVelocity=0; score=0; collisionSoundPlayed=false;
+    updateScoreUI(); initPipes(); gameRunning=true; startBgMusic();
+  }
+
+  function generatePipe(){
+    const minTop=50, maxTop=H-PIPE_GAP-60;
+    const topHeight=Math.floor(Math.random()*(maxTop-minTop+1)+minTop);
+    return {x:W, topHeight, bottomY:topHeight+PIPE_GAP, counted:false};
+  }
+
+  function initPipes(){
+    pipes=[];
+    const p1=generatePipe(); p1.x=W+70;
+    const p2=generatePipe(); p2.x=W+70+PIPE_SPACING;
+    pipes.push(p1,p2);
+  }
+
+  function checkCollisions(){
+    if(birdY-BIRD_RADIUS<=0||birdY+BIRD_RADIUS>=H) return true;
+    for(let p of pipes){
+      if(BIRD_FIXED_X+BIRD_RADIUS>p.x && BIRD_FIXED_X-BIRD_RADIUS<p.x+PIPE_WIDTH){
+        if(birdY-BIRD_RADIUS<p.topHeight||birdY+BIRD_RADIUS>p.bottomY) return true;
+      }
+    }
+    return false;
+  }
+
+  function updateScoreSystem(){
+    for(let p of pipes){ if(!p.counted&&BIRD_FIXED_X>p.x+PIPE_WIDTH){p.counted=true;score++;updateScoreUI();saveBestScore();} }
+  }
+
+  function updateGame(){
+    if(!gameRunning) return;
+    birdVelocity+=GRAVITY; birdY+=birdVelocity;
+    for(let p of pipes) p.x-=PIPE_SPEED;
+    pipes=pipes.filter(p=>p.x+PIPE_WIDTH>0);
+    if(!pipes.length){const np=generatePipe();np.x=W;pipes.push(np);}
+    else{ const fx=Math.max(...pipes.map(p=>p.x)); if(fx<=W-(PIPE_SPACING-30)){const np=generatePipe();np.x=W;pipes.push(np);} }
+    updateScoreSystem();
+    if(checkCollisions()){gameRunning=false;showScorecard();}
+  }
+
+  function showScorecard(){
+    if(!collisionSoundPlayed){collisionSoundPlayed=true;stopBgMusic();playCrash();}
+    modalFinalScore.innerText=score; modalBestScore.innerText=bestScore;
+    modal.style.display='flex';
+  }
+
+  function resetGame(){
+    if(!gameImagesReady){imageSelectModal.style.display='flex';return;}
+    modal.style.display='none'; resetGameState();
+  }
+
+  function jump(){
+    if(!gameRunning&&gameImagesReady){resetGameState();return;}
+    if(gameRunning){birdVelocity=JUMP_POWER;playFlap();}
+  }
+
+  /* ── DRAW ── */
+  function drawBackground(){
+    if(useCustomBackground&&customBackgroundImage?.complete){
+      ctx.drawImage(customBackgroundImage,0,0,W,H);
+    } else {
+      const g=ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#4ab5d9');g.addColorStop(0.65,'#73c8e0');g.addColorStop(1,'#b2e0f0');
+      ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#f8f9fccc';
+      ctx.beginPath();ctx.ellipse(60,70,35,28,0,0,Math.PI*2);ctx.ellipse(100,55,40,32,0,0,Math.PI*2);ctx.ellipse(140,70,30,26,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(290,120,45,35,0,0,Math.PI*2);ctx.ellipse(335,100,38,30,0,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#966c3c';ctx.fillRect(0,H-28,W,28);
+    ctx.fillStyle='#c68e4a';for(let i=0;i<12;i++)ctx.fillRect(i*45,H-28,28,6);
+    ctx.fillStyle='#6f4f2e';ctx.fillRect(0,H-24,W,4);
+  }
+
+  function drawPipes(){
+    for(let pipe of pipes){
+      if(useCustomPipe&&customPipeImage?.complete){
+        ctx.drawImage(customPipeImage,pipe.x,0,PIPE_WIDTH,pipe.topHeight);
+        ctx.save();ctx.translate(pipe.x+PIPE_WIDTH/2,pipe.bottomY+(H-pipe.bottomY)/2);ctx.scale(1,-1);
+        ctx.drawImage(customPipeImage,-PIPE_WIDTH/2,-(H-pipe.bottomY)/2,PIPE_WIDTH,H-pipe.bottomY);ctx.restore();
+      } else {
+        ctx.fillStyle='#3c9e3c';ctx.fillRect(pipe.x,0,PIPE_WIDTH,pipe.topHeight);
+        ctx.fillStyle='#267c2a';ctx.fillRect(pipe.x,pipe.topHeight-28,PIPE_WIDTH,28);
+        ctx.fillStyle='#64bc5a';ctx.fillRect(pipe.x+5,pipe.topHeight-24,PIPE_WIDTH-10,20);
+        ctx.fillStyle='#3c9e3c';ctx.fillRect(pipe.x,pipe.bottomY,PIPE_WIDTH,H-pipe.bottomY);
+        ctx.fillStyle='#267c2a';ctx.fillRect(pipe.x,pipe.bottomY,PIPE_WIDTH,28);
+        ctx.fillStyle='#64bc5a';ctx.fillRect(pipe.x+5,pipe.bottomY+5,PIPE_WIDTH-10,22);
+      }
+    }
+  }
+
+  function drawBird(){
+    const tilt=Math.min(Math.max(birdVelocity*3.5,-25),35);
+    ctx.save();ctx.translate(BIRD_FIXED_X,birdY);ctx.rotate(tilt*Math.PI/180);
+    if(useCustomBird&&customBirdImage?.complete){
+      ctx.drawImage(customBirdImage,-BIRD_RADIUS,-BIRD_RADIUS,BIRD_RADIUS*2,BIRD_RADIUS*2);
+    } else {
+      // Sun logo
+      const rays=8, outerR=BIRD_RADIUS, innerR=BIRD_RADIUS-5, coreR=BIRD_RADIUS-7;
+      ctx.shadowBlur=12;ctx.shadowColor='#FFD700';
+      ctx.beginPath();
+      for(let i=0;i<rays*2;i++){
+        const angle=(i*Math.PI)/rays - Math.PI/2;
+        const r=i%2===0?outerR:innerR;
+        const x=Math.cos(angle)*r, y=Math.sin(angle)*r;
+        i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+      }
+      ctx.closePath();ctx.fillStyle='#FFB300';ctx.fill();
+      ctx.beginPath();ctx.arc(0,0,coreR,0,Math.PI*2);
+      const sg=ctx.createRadialGradient(0,0,1,0,0,coreR);
+      sg.addColorStop(0,'#FFF176');sg.addColorStop(1,'#FFD700');
+      ctx.fillStyle=sg;ctx.fill();
+      ctx.beginPath();ctx.arc(-2,-3,coreR*0.35,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,0.45)';ctx.fill();
+      ctx.shadowBlur=0;
+    }
+    ctx.restore();
+  }
+
+  function gameLoop(){
+    if(gameRunning&&gameImagesReady) updateGame();
+    drawBackground();drawPipes();drawBird();
+    requestAnimationFrame(gameLoop);
+  }
+
+  function handleJump(e){
+    e.preventDefault();
+    if(e.type==='keydown'){if(e.code==='Space'||e.code==='ArrowUp')jump();}
+    else jump();
+  }
+
+  function init(){
+    loadBestScore(); initPipes();
+    window.addEventListener('keydown',handleJump);
+    canvas.addEventListener('click',handleJump);
+    canvas.addEventListener('touchstart',handleJump,{passive:false});
+    document.getElementById('restartButton').addEventListener('click',resetGame);
+    document.getElementById('modalPlayAgain').addEventListener('click',resetGame);
+    gameLoop();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
